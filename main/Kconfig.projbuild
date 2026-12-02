@@ -1,0 +1,19 @@
+menu "Plant watering controller"
+
+config WEATHER_WIFI_SSID
+    string "Wi-Fi SSID"
+    default ""
+
+config WEATHER_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config PLANT_ALERT_URL
+    string "Node-RED alert URL"
+    default ""
+
+config PLANT_ALERT_API_KEY
+    string "Node-RED device API key"
+    default ""
+
+endmenu

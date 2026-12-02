@@ -1,0 +1,104 @@
+[
+    {
+        "id": "telegram-alert-flow",
+        "type": "tab",
+        "label": "Plant Telegram alerts",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "plant-alert-input",
+        "type": "http in",
+        "z": "telegram-alert-flow",
+        "name": "ESP32 alert",
+        "url": "/plant-alert",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 120,
+        "wires": [
+            [
+                "validate-format-alert"
+            ]
+        ]
+    },
+    {
+        "id": "validate-format-alert",
+        "type": "function",
+        "z": "telegram-alert-flow",
+        "name": "Validate and format",
+        "func": "const expectedKey = env.get(\"DEVICE_API_KEY\");\nconst suppliedKey = msg.req?.headers?.[\"x-device-key\"];\nif (!expectedKey || suppliedKey !== expectedKey) {\n    msg.statusCode = 401;\n    msg.payload = { ok: false, error: \"unauthorized\" };\n    return [null, msg];\n}\n\nconst token = env.get(\"TELEGRAM_BOT_TOKEN\");\nconst chatId = env.get(\"TELEGRAM_CHAT_ID\");\nconst event = typeof msg.payload?.event === \"string\" ? msg.payload.event.trim() : \"\";\nif (!token || !chatId) {\n    node.error(\"Telegram bot settings are missing\", msg);\n    msg.statusCode = 503;\n    msg.payload = { ok: false, error: \"Telegram is not configured\" };\n    return [null, msg];\n}\nif (!event || event.length > 160) {\n    msg.statusCode = 400;\n    msg.payload = { ok: false, error: \"event must be 1-160 characters\" };\n    return [null, msg];\n}\n\nconst emoji = event.startsWith(\"Pump started\") ? \"🌱💧\"\n    : event.startsWith(\"Pump stopped at\") ? \"⏱️🛑\"\n    : event.startsWith(\"Pump stopped\") ? \"🛑💧\"\n    : event === \"Wi-Fi connected\" ? \"📶\"\n    : \"🌿\";\n\nmsg.method = \"POST\";\nmsg.url = `https://api.telegram.org/bot${token}/sendMessage`;\nmsg.headers = { \"content-type\": \"application/json\" };\nmsg.payload = {\n    chat_id: chatId,\n    text: `${emoji} Plant watering\\n${event}`\n};\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 120,
+        "wires": [
+            [
+                "telegram-send"
+            ],
+            [
+                "alert-response"
+            ]
+        ]
+    },
+    {
+        "id": "telegram-send",
+        "type": "http request",
+        "z": "telegram-alert-flow",
+        "name": "Send Telegram message",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 620,
+        "y": 80,
+        "wires": [
+            [
+                "telegram-result"
+            ]
+        ]
+    },
+    {
+        "id": "telegram-result",
+        "type": "function",
+        "z": "telegram-alert-flow",
+        "name": "Report delivery result",
+        "func": "if (msg.statusCode >= 200 && msg.statusCode < 300 && msg.payload?.ok === true) {\n    msg.statusCode = 200;\n    msg.payload = { ok: true };\n} else {\n    node.error(\"Telegram delivery failed\", msg);\n    msg.statusCode = 502;\n    msg.payload = { ok: false, error: \"Telegram delivery failed\" };\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 850,
+        "y": 80,
+        "wires": [
+            [
+                "alert-response"
+            ]
+        ]
+    },
+    {
+        "id": "alert-response",
+        "type": "http response",
+        "z": "telegram-alert-flow",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 850,
+        "y": 160,
+        "wires": []
+    }
+]
